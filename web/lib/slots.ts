@@ -163,7 +163,7 @@ export async function ensureDoctorDaySlots(doctorId: string, targetDate: Date | 
         take: 30,
         orderBy: { createdAt: "desc" },
       });
-      hasDoctorCustomized = logs.some((l) => (l.meta as any)?.dateIso === dateIso);
+      hasDoctorCustomized = logs.some((l) => (l.meta as { dateIso?: string } | null)?.dateIso === dateIso);
     } catch {
       hasDoctorCustomized = false;
     }

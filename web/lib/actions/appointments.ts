@@ -152,7 +152,7 @@ export async function bookAppointmentAction(input: BookAppointmentInput): Promis
       orderRefNum: `appt_${appointmentId}`,
       amountPaisa: summary.fee,
       email: session.user.email || "patient@gbelaaj.com",
-      phone: (session.user as any).phone || undefined,
+      phone: (session.user as { phone?: string | null }).phone || undefined,
       appointmentId,
       doctorName: doctor.user.name,
     });
