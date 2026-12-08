@@ -1,5 +1,5 @@
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { buildDoctorSearchWhere } from "@/lib/doctor-search";
 import { requireRole } from "@/lib/rbac";
 import { AppShell } from "@/components/layout/app-shell";
 import { PATIENT_NAV } from "@/app/(patient)/patient/_nav";
@@ -28,22 +28,12 @@ export default async function PatientDoctorsPage({
   if (!me) return null;
   const params = await searchParams;
 
-  const where: Prisma.DoctorProfileWhereInput = {
-    active: true,
-    verifiedStatus: "APPROVED",
-  };
-  if (params.q) {
-    where.OR = [
-      { user: { name: { contains: params.q, mode: "insensitive" } } },
-      { qualifications: { contains: params.q, mode: "insensitive" } },
-    ];
-  }
-  if (params.specialty) {
-    where.specialties = { some: { specialty: { slug: params.specialty } } };
-  }
-  if (params.city) where.city = { slug: params.city };
-  if (params.mode === "video") where.modes = { has: "VIDEO" };
-  if (params.mode === "clinic") where.modes = { has: "CLINIC" };
+  const where = buildDoctorSearchWhere({
+    q: params.q,
+    specialtySlug: params.specialty,
+    citySlug: params.city,
+    mode: params.mode,
+  });
 
   const [doctors, specialties, cities] = await Promise.all([
     prisma.doctorProfile.findMany({

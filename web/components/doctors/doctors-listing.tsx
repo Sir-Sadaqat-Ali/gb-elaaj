@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ChevronRight, Search } from "lucide-react";
-import { Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { buildDoctorSearchWhere } from "@/lib/doctor-search";
 import { DoctorCard, type DoctorCardData } from "@/components/doctor-card/doctor-card";
 import { EmptyState } from "@/components/data/empty-state";
 import { Button } from "@/components/ui/button";
@@ -33,25 +34,12 @@ export async function DoctorsListing({
   const specialtySlug = scopedSpecialty ?? params.specialty;
   const citySlug = scopedCity ?? params.city;
 
-  const where: Prisma.DoctorProfileWhereInput = {
-    active: true,
-    verifiedStatus: "APPROVED",
-  };
-  if (params.q) {
-    where.OR = [
-      { user: { name: { contains: params.q, mode: "insensitive" } } },
-      { qualifications: { contains: params.q, mode: "insensitive" } },
-      { specialties: { some: { specialty: { nameEn: { contains: params.q, mode: "insensitive" } } } } },
-    ];
-  }
-  if (specialtySlug) {
-    where.specialties = { some: { specialty: { slug: specialtySlug } } };
-  }
-  if (citySlug) {
-    where.city = { slug: citySlug };
-  }
-  if (params.mode === "video") where.modes = { has: "VIDEO" };
-  if (params.mode === "clinic") where.modes = { has: "CLINIC" };
+  const where = buildDoctorSearchWhere({
+    q: params.q,
+    specialtySlug,
+    citySlug,
+    mode: params.mode,
+  });
 
   const orderBy: Prisma.DoctorProfileOrderByWithRelationInput =
     params.sort === "fee_low" ? { consultFeePaisa: "asc" }
