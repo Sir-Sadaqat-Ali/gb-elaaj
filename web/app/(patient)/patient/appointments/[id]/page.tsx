@@ -13,6 +13,7 @@ import { StatusChip, type StatusKind } from "@/components/ui/status-chip";
 import { CancelAppointmentButton } from "@/components/booking/cancel-appointment-button";
 import { RescheduleAppointment } from "@/components/booking/reschedule-appointment";
 import { FileDownloadButton } from "@/components/uploads/file-download-button";
+import { PrescriptionLines } from "@/components/booking/prescription-lines";
 import { ConfirmButton } from "@/components/data/confirm-button";
 import { deleteReviewAction } from "@/lib/actions/reviews";
 import { formatDate, formatTime, formatPkr, formatDateTime } from "@/lib/formatting";
@@ -131,6 +132,7 @@ export default async function PatientAppointmentDetail({
                         {r.type.replace("_", " ")} · {formatDate(r.recordedAt)}
                       </div>
                       {r.body && <p className="mt-1 text-[12.5px] text-ge-muted">{r.body}</p>}
+                      <PrescriptionLines data={r.data} />
                     </div>
                     {r.fileKey && <FileDownloadButton id={r.id} kind="medical-record" label="File" />}
                   </li>

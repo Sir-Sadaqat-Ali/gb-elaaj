@@ -10,30 +10,48 @@ import { auth, signOut } from "@/lib/auth";
 const BCRYPT_COST = 12;
 
 const PROFILE_PHOTO_KEY_RE = /^profile-photo\/([A-Za-z0-9_-]{1,40})\/[A-Za-z0-9_-]{8,40}\.(png|jpg|webp)$/;
+const PROFILE_PHOTO_DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+
+export type ProfilePhotoActionResult = { ok: true; image: string } | { ok: false; error: string };
 
 /** Save a previously uploaded profile photo for the signed-in user. */
-export async function updateProfilePhotoAction(formData: FormData): Promise<void> {
+export async function updateProfilePhotoAction(formData: FormData): Promise<ProfilePhotoActionResult> {
   const session = await auth();
-  if (!session?.user) return;
+  if (!session?.user) return { ok: false, error: "Please sign in first." };
 
   const fileKey = String(formData.get("fileKey") ?? "");
-  const match = PROFILE_PHOTO_KEY_RE.exec(fileKey);
-  if (!match || match[1] !== session.user.id) return;
+  const dataUrl = String(formData.get("dataUrl") ?? "");
+
+  let imageUrl: string;
+  if (dataUrl && PROFILE_PHOTO_DATA_URL_RE.test(dataUrl) && dataUrl.length <= 3_000_000) {
+    imageUrl = dataUrl;
+  } else {
+    const match = PROFILE_PHOTO_KEY_RE.exec(fileKey);
+    if (!match || match[1] !== session.user.id) {
+      return { ok: false, error: "Invalid profile photo. Please upload again." };
+    }
+    imageUrl = `/api/profile-photo?key=${encodeURIComponent(fileKey)}`;
+  }
 
   await prisma.user.update({
     where: { id: session.user.id },
-    // Keep the existing User.image field and use a stable app URL for private R2 files.
-    data: { image: `/api/profile-photo?key=${encodeURIComponent(fileKey)}` },
+    // Keep the existing User.image field and use a stable app URL (or data URL when R2 is not configured).
+    data: { image: imageUrl },
   });
   await prisma.auditLog.create({
     data: { actorUserId: session.user.id, action: "user.profile_photo_updated", targetType: "User", targetId: session.user.id },
   });
 
+  revalidatePath("/", "layout");
   revalidatePath("/patient/settings");
   revalidatePath("/doctor/public-profile");
+  revalidatePath("/doctor/dashboard");
+  revalidatePath("/doctors");
   revalidatePath("/pharmacy-admin/settings");
   revalidatePath("/lab-admin/settings");
   revalidatePath("/admin/settings");
+
+  return { ok: true, image: imageUrl };
 }
 
 /**

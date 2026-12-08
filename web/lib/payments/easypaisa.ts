@@ -91,7 +91,7 @@ export async function createEasyPaisaPaymentUrl(params: EasyPaisaCheckoutParams)
     doctor: params.doctorName,
   });
 
-  return `${config.appUrl}/checkout/easypaisa?${sandboxParams.toString()}`;
+  return `/checkout/easypaisa?${sandboxParams.toString()}`;
 }
 
 /**

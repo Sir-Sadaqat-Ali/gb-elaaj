@@ -37,6 +37,8 @@ export default async function DoctorAppointmentVideoPage({ params }: { params: P
             appointmentId={appt.id}
             fallbackPeerName={appt.patient.user.name}
             fallbackPeerImage={appt.patient.user.image}
+            afterLeaveHref={`/doctor/prescriptions/new/${appt.id}`}
+            afterLeaveLabel="Write prescription"
           />
           <p className="mt-3 text-[11.5px] text-ge-muted">
             Secure room scoped to this appointment. Patient consent and join logs are recorded for compliance.

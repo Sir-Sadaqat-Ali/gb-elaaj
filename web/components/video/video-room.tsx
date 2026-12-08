@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Mic, MicOff, Phone, Video, VideoOff, Loader2, AlertTriangle, Volume2, VolumeX } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Mic, MicOff, Phone, Video, VideoOff, Loader2, AlertTriangle, Volume2, VolumeX, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 
@@ -17,6 +19,8 @@ type Props = {
   appointmentId: string;
   fallbackPeerName?: string;
   fallbackPeerImage?: string | null;
+  afterLeaveHref?: string;
+  afterLeaveLabel?: string;
 };
 
 type Phase =
@@ -25,9 +29,11 @@ type Phase =
   | { kind: "error"; message: string }
   | { kind: "ready"; appId: string; channel: string; token: string; uid: string; remoteName: string }
   | { kind: "joining" }
-  | { kind: "in-call"; remoteJoined: boolean; remoteName: string; isMock?: boolean };
+  | { kind: "in-call"; remoteJoined: boolean; remoteName: string; isMock?: boolean }
+  | { kind: "ended" };
 
-export function VideoRoom({ appointmentId, fallbackPeerName, fallbackPeerImage }: Props) {
+export function VideoRoom({ appointmentId, fallbackPeerName, fallbackPeerImage, afterLeaveHref, afterLeaveLabel }: Props) {
+  const router = useRouter();
   const [phase, setPhase] = React.useState<Phase>({ kind: "idle" });
   const [micOn, setMicOn] = React.useState(true);
   const [camOn, setCamOn] = React.useState(true);
@@ -252,7 +258,7 @@ export function VideoRoom({ appointmentId, fallbackPeerName, fallbackPeerImage }
   }, [phase]);
 
   // ── Step 3: leave + cleanup ─────────────────────────────────
-  const leave = React.useCallback(async () => {
+  const cleanup = React.useCallback(async () => {
     try {
       if (mockStreamRef.current) {
         mockStreamRef.current.getTracks().forEach((t) => t.stop());
@@ -279,13 +285,21 @@ export function VideoRoom({ appointmentId, fallbackPeerName, fallbackPeerImage }
     } catch (e) {
       console.error("[video] leave error:", e);
     }
-    setPhase({ kind: "idle" });
   }, []);
+
+  const leave = React.useCallback(async () => {
+    await cleanup();
+    setPhase({ kind: "ended" });
+    if (afterLeaveHref) {
+      router.push(afterLeaveHref);
+      router.refresh();
+    }
+  }, [cleanup, afterLeaveHref, router]);
 
   // Auto-cleanup on unmount
   React.useEffect(() => {
     return () => {
-      void leave();
+      void cleanup();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -346,14 +360,30 @@ export function VideoRoom({ appointmentId, fallbackPeerName, fallbackPeerImage }
   // ── Render ──────────────────────────────────────────────────
   if (phase.kind === "loading" || phase.kind === "idle") {
     return (
-      <div className="flex aspect-[16/9] items-center justify-center rounded-lg bg-ge-soft-bg">
+      <div className="flex h-[68vh] min-h-[460px] md:h-auto md:aspect-[16/9] items-center justify-center rounded-lg bg-ge-soft-bg">
         <Loader2 className="h-6 w-6 animate-spin text-ge-primary" />
+      </div>
+    );
+  }
+  if (phase.kind === "ended") {
+    return (
+      <div className="flex h-[68vh] min-h-[460px] md:h-auto md:aspect-[16/9] flex-col items-center justify-center gap-3 rounded-lg border border-ge-border bg-ge-soft-bg p-8 text-center">
+        <CheckCircle2 className="h-9 w-9 text-ge-success" />
+        <p className="text-[15px] font-semibold text-ge-ink">Consultation ended</p>
+        <p className="text-[12.5px] text-ge-muted">
+          {afterLeaveHref ? "Opening your consultation summary…" : "You have left the video room."}
+        </p>
+        {afterLeaveHref && (
+          <Button asChild size="sm">
+            <Link href={afterLeaveHref}>{afterLeaveLabel ?? "Continue"}</Link>
+          </Button>
+        )}
       </div>
     );
   }
   if (phase.kind === "error") {
     return (
-      <div className="flex aspect-[16/9] flex-col items-center justify-center gap-3 rounded-lg border border-ge-danger/40 bg-ge-danger/5 p-8 text-center">
+      <div className="flex h-[68vh] min-h-[460px] md:h-auto md:aspect-[16/9] flex-col items-center justify-center gap-3 rounded-lg border border-ge-danger/40 bg-ge-danger/5 p-8 text-center">
         <AlertTriangle className="h-8 w-8 text-ge-danger" />
         <p className="text-[14px] font-medium text-ge-ink">{phase.message}</p>
       </div>
@@ -365,10 +395,10 @@ export function VideoRoom({ appointmentId, fallbackPeerName, fallbackPeerImage }
       {/* Remote video — main stage */}
       <div
         onClick={resumeAudio}
-        className="relative aspect-[16/9] overflow-hidden rounded-lg cursor-pointer"
+        className="relative h-[68vh] min-h-[460px] md:h-auto md:aspect-[16/9] overflow-hidden rounded-lg cursor-pointer"
         style={{ background: "linear-gradient(135deg,#062A4F 0%,#0B84FE 100%)" }}
       >
-        <div ref={remoteVideoRef} className="absolute inset-0" />
+        <div ref={remoteVideoRef} className="absolute inset-0 [&_video]:h-full [&_video]:w-full [&_video]:object-cover" />
 
         {/* Autoplay block alert banner */}
         {audioAutoplayBlocked && (
@@ -403,12 +433,12 @@ export function VideoRoom({ appointmentId, fallbackPeerName, fallbackPeerImage }
         </span>
 
         {/* Local video PiP */}
-        <div className="absolute bottom-3 right-3 h-28 w-40 overflow-hidden rounded-md border-2 border-white/30 bg-black">
-          <div ref={localVideoRef} className="h-full w-full" />
+        <div className="absolute bottom-16 right-3 h-32 w-24 md:bottom-3 md:right-3 md:h-28 md:w-40 overflow-hidden rounded-lg border-2 border-white/30 bg-black shadow-lg">
+          <div ref={localVideoRef} className="h-full w-full [&_video]:h-full [&_video]:w-full [&_video]:object-cover" />
         </div>
 
         {/* Controls */}
-        <div className="absolute bottom-3 left-3 flex gap-2 z-20">
+        <div className="absolute bottom-3 left-3 right-3 md:right-auto flex items-center justify-center md:justify-start gap-2.5 z-20">
           {phase.kind === "ready" ? (
             <Button onClick={join} className="bg-ge-success hover:bg-ge-success/90">
               <Phone className="h-4 w-4" /> Join now

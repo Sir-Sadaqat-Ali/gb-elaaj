@@ -48,7 +48,7 @@ async function handleCallback(req: NextRequest) {
     }
   }
 
-  const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.gbelaaj.com").replace(/\/$/, "");
+  const appBaseUrl = req.nextUrl.origin;
 
   // "0000" is EasyPaisa's official Response Code for SUCCESS (or "SUCCESS" in sandbox)
   const isSuccess = responseCode === "0000" || responseCode.toUpperCase() === "SUCCESS";

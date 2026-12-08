@@ -10,6 +10,7 @@ export type UploadResult = {
   fileMime: string;
   fileSize: number;
   fileName: string;
+  dataUrl?: string;
 };
 
 type Category = "lab-report" | "prescription" | "medical-record" | "profile-photo" | "pmdc-doc";

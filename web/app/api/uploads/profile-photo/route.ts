@@ -40,10 +40,20 @@ export async function POST(req: Request) {
 
   const key = `profile-photo/${session.user.id}/${crypto.randomUUID()}.${extensionFor(file.type)}`;
   try {
-    await getStorageProvider().upload({ key, contentType: file.type, body: await file.arrayBuffer() });
+    const provider = getStorageProvider();
+    const buffer = await file.arrayBuffer();
+    await provider.upload({ key, contentType: file.type, body: buffer });
+
+    // When using the built-in mock storage (no external R2 bucket configured),
+    // return a base64 data URL so User.image persists reliably across serverless requests.
+    const dataUrl =
+      provider.name === "mock"
+        ? `data:${file.type};base64,${Buffer.from(buffer).toString("base64")}`
+        : undefined;
+
     return NextResponse.json({
       ok: true,
-      data: { fileKey: key, fileMime: file.type, fileSize: file.size, fileName: file.name },
+      data: { fileKey: key, fileMime: file.type, fileSize: file.size, fileName: file.name, dataUrl },
     }, { headers: { "cache-control": "no-store" } });
   } catch (err) {
     console.error("[uploads/profile-photo] provider error:", err);

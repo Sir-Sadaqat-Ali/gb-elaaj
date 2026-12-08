@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/data/empty-state";
 import { FileDownloadButton } from "@/components/uploads/file-download-button";
+import { PrescriptionLines } from "@/components/booking/prescription-lines";
 import { PatientDocumentUpload } from "@/components/uploads/patient-document-upload";
 import { formatDate } from "@/lib/formatting";
 
@@ -53,6 +54,7 @@ export default async function MedicalRecordsPage() {
                   <Badge variant="info">{r.type.replace("_", " ")}</Badge>
                 </div>
                 {r.body && <p className="mt-1 text-[12.5px] leading-relaxed text-ge-muted">{r.body}</p>}
+                <PrescriptionLines data={r.data} />
                 <p className="mt-1 text-[11px] text-ge-muted">
                   {formatDate(r.recordedAt)} {r.doctor && `· ${r.doctor.user.name}`}
                 </p>

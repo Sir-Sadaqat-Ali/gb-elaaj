@@ -37,6 +37,8 @@ export default async function PatientVideoPage({ params }: { params: Promise<{ i
             appointmentId={appt.id}
             fallbackPeerName={appt.doctor.user.name}
             fallbackPeerImage={appt.doctor.user.image}
+            afterLeaveHref={`/patient/appointments/${appt.id}`}
+            afterLeaveLabel="View prescription & details"
           />
           <p className="mt-3 text-[11.5px] text-ge-muted">
             Secure end-to-end consultation room. Allow camera and microphone when prompted.
