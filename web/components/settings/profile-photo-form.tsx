@@ -45,9 +45,9 @@ export function ProfilePhotoForm({ name, image }: { name: string; image?: string
         <UploadField
           category="profile-photo"
           value={upload}
-          onUploaded={setUpload}
+          onUploaded={(res) => setUpload(res.fileKey ? res : null)}
           label="Profile picture"
-          hint="PNG, JPG, or WebP. Maximum 2 MB."
+          hint="PNG, JPG, or WebP. Large mobile photos are auto-resized."
         />
         <div className="mt-3 flex justify-end">
           <Button type="submit" size="sm" disabled={!upload?.fileKey || pending}>

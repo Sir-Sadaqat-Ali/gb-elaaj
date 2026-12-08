@@ -31,9 +31,59 @@ const ACCEPT: Record<Category, string> = {
   "lab-report": "application/pdf,image/png,image/jpeg",
   "prescription": "application/pdf,image/png,image/jpeg",
   "medical-record": "application/pdf,image/png,image/jpeg",
-  "profile-photo": "image/png,image/jpeg,image/webp",
+  "profile-photo": "image/*",
   "pmdc-doc": "application/pdf,image/png,image/jpeg",
 };
+
+const ALLOWED_TYPES: Record<Category, string[]> = {
+  "lab-report": ["application/pdf", "image/png", "image/jpeg"],
+  "prescription": ["application/pdf", "image/png", "image/jpeg"],
+  "medical-record": ["application/pdf", "image/png", "image/jpeg"],
+  "profile-photo": ["image/png", "image/jpeg", "image/webp"],
+  "pmdc-doc": ["application/pdf", "image/png", "image/jpeg"],
+};
+
+/**
+ * Resize and compress a profile photo in the browser (max 512px, JPEG 0.85)
+ * so large mobile camera/gallery images (~3-12 MB) shrink to ~40-90 KB and
+ * always fit within Next.js server-action and upload limits.
+ */
+async function compressProfilePhoto(file: File): Promise<File> {
+  if (typeof window === "undefined") return file;
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Could not decode image"));
+      el.src = objectUrl;
+    });
+
+    const maxDim = 512;
+    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || maxDim, img.naturalHeight || maxDim));
+    const width = Math.max(1, Math.round((img.naturalWidth || maxDim) * scale));
+    const height = Math.max(1, Math.round((img.naturalHeight || maxDim) * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), "image/jpeg", 0.85)
+    );
+    if (!blob) return file;
+
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "avatar";
+    return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
 
 const MAX_MB: Record<Category, number> = {
   "lab-report": 10,
@@ -49,12 +99,14 @@ export function UploadField({ category, onUploaded, value, label, hint, classNam
   const accept = ACCEPT[category];
   const maxMB = MAX_MB[category];
 
-  async function handlePick(file: File) {
+  async function handlePick(rawFile: File) {
     setPending(true);
     try {
+      const file = category === "profile-photo" ? await compressProfilePhoto(rawFile) : rawFile;
+
       // 1. Client-side preflight — friendly errors
-      if (!accept.split(",").includes(file.type)) {
-        toast.error(`File type "${file.type || "unknown"}" not allowed. Use ${accept.split(",").join(", ")}.`);
+      if (!ALLOWED_TYPES[category].includes(file.type)) {
+        toast.error(`File type "${file.type || "unknown"}" not allowed. Use ${ALLOWED_TYPES[category].join(", ")}.`);
         return;
       }
       if (file.size > maxMB * 1024 * 1024) {
